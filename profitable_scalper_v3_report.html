@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Backtest Report - EUR/USD</title>
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <style>
+        :root {
+            --bg-primary: #0a0e17;
+            --bg-secondary: #131722;
+            --bg-card: #1e222d;
+            --bg-hover: #2a2e39;
+            --text-primary: #d1d4dc;
+            --text-secondary: #787b86;
+            --accent: #2962ff;
+            --win: #26a69a;
+            --loss: #ef5350;
+            --border: #2a2e39;
+        }
+        
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, Ubuntu, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            line-height: 1.5;
+        }
+        
+        .container {
+            max-width: 1800px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+        
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, var(--bg-secondary) 0%, var(--bg-card) 100%);
+            border-radius: 16px;
+            padding: 32px;
+            margin-bottom: 24px;
+            border: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 24px;
+        }
+        
+        .header-left h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #2962ff, #6b8cff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 8px;
+        }
+        
+        .header-meta {
+            display: flex;
+            gap: 24px;
+            color: var(--text-secondary);
+            flex-wrap: wrap;
+        }
+        
+        .header-meta span {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        /* Stats Row */
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        
+        .stat-box {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+        
+        .stat-box:hover {
+            transform: translateY(-4px);
+            border-color: var(--accent);
+            box-shadow: 0 8px 32px rgba(41, 98, 255, 0.15);
+        }
+        
+        .stat-value {
+            font-size: 1.8rem;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+        
+        .stat-label {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .win { color: var(--win); }
+        .loss { color: var(--loss); }
+        
+        /* Charts */
+        .chart-section {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+        
+        .chart-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 24px;
+            margin-bottom: 24px;
+        }
+        
+        @media (max-width: 1200px) {
+            .charts-grid { grid-template-columns: 1fr; }
+        }
+        
+        /* Metrics Grid */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        
+        .metric-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            display: flex;
+            gap: 16px;
+        }
+        
+        .metric-icon {
+            font-size: 2rem;
+            opacity: 0.8;
+        }
+        
+        .metric-label {
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: var(--text-primary);
+        }
+        
+        .metric-items .item {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0;
+            font-size: 0.9rem;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .metric-items .item:last-child { border-bottom: none; }
+        .metric-items .item span:first-child { color: var(--text-secondary); }
+        
+        /* Trade Log */
+        .trade-log {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 24px;
+            overflow-x: auto;
+        }
+        
+        .trade-log h2 {
+            font-size: 1.2rem;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+        }
+        
+        th, td {
+            padding: 12px 8px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+        
+        th {
+            background: var(--bg-secondary);
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 0.5px;
+            position: sticky;
+            top: 0;
+        }
+        
+        tr:hover { background: var(--bg-hover); }
+        
+        tr.win td.pnl { color: var(--win); font-weight: 600; }
+        tr.loss td.pnl { color: var(--loss); font-weight: 600; }
+        
+        .badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        
+        .badge.buy { background: rgba(38, 166, 154, 0.2); color: var(--win); }
+        .badge.sell { background: rgba(239, 83, 80, 0.2); color: var(--loss); }
+        
+        .exit-badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            background: var(--bg-secondary);
+            color: var(--text-secondary);
+        }
+        
+        /* Footer */
+        footer {
+            text-align: center;
+            padding: 24px;
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+        }
+        
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-secondary); }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-secondary); }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="header-left">
+                <h1>📈 Backtest Report</h1>
+                <div class="header-meta">
+                    <span>📊 EUR/USD</span>
+                    <span>⏱️ 1m</span>
+                    <span>📅 2025-11-07 to 2025-12-07</span>
+                    <span>💰 $1,000</span>
+                    <span>⚡ 300:1 Leverage</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="stats-row">
+            <div class="stat-box">
+                <div class="stat-value">18</div>
+                <div class="stat-label">Total Trades</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-value win">27.8%</div>
+                <div class="stat-label">Win Rate</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-value">0.26</div>
+                <div class="stat-label">Profit Factor</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-value loss">$-116.00</div>
+                <div class="stat-label">Net Profit</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-value loss">20.60%</div>
+                <div class="stat-label">Max Drawdown</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-value">-4.78</div>
+                <div class="stat-label">Sharpe Ratio</div>
+            </div>
+        </div>
+        
+        <div class="chart-section">
+            <div class="chart-title">📈 Equity Curve</div>
+            <div id="equityChart"></div>
+        </div>
+        
+        <div class="charts-grid">
+            <div class="chart-section">
+                <div class="chart-title">📉 Drawdown</div>
+                <div id="drawdownChart"></div>
+            </div>
+            <div class="chart-section">
+                <div class="chart-title">📊 Cumulative PnL by Trade</div>
+                <div id="cumPnlChart"></div>
+            </div>
+        </div>
+        
+        <div class="charts-grid">
+            <div class="chart-section">
+                <div class="chart-title">📆 Monthly Performance</div>
+                <div id="monthlyChart"></div>
+            </div>
+            <div class="chart-section">
+                <div class="chart-title">📊 PnL Distribution</div>
+                <div id="distributionChart"></div>
+            </div>
+        </div>
+        
+        <div class="chart-section">
+            <div class="chart-title">🎯 Trade Scatter (PnL vs R-Multiple)</div>
+            <div id="scatterChart"></div>
+        </div>
+        
+        <div class="metrics-grid">
+            
+        <div class="metric-card">
+            <div class="metric-icon">📊</div>
+            <div class="metric-content">
+                <div class="metric-label">Performance</div>
+                <div class="metric-items">
+                    <div class="item"><span>Net Profit</span><span class="loss">$-116.00</span></div>
+                    <div class="item"><span>Total Return</span><span>-20.60%</span></div>
+                    <div class="item"><span>Profit Factor</span><span>0.26</span></div>
+                    <div class="item"><span>Expectancy</span><span>$-6.44</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-icon">🎯</div>
+            <div class="metric-content">
+                <div class="metric-label">Win/Loss Stats</div>
+                <div class="metric-items">
+                    <div class="item"><span>Total Trades</span><span>18</span></div>
+                    <div class="item"><span>Winners</span><span class="win">5 (27.8%)</span></div>
+                    <div class="item"><span>Losers</span><span class="loss">13 (72.2%)</span></div>
+                    <div class="item"><span>Win/Loss Ratio</span><span>0.67</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-icon">📈</div>
+            <div class="metric-content">
+                <div class="metric-label">Trade Averages</div>
+                <div class="metric-items">
+                    <div class="item"><span>Avg Trade</span><span>$-6.44</span></div>
+                    <div class="item"><span>Avg Win</span><span class="win">$8.00</span></div>
+                    <div class="item"><span>Avg Loss</span><span class="loss">$12.00</span></div>
+                    <div class="item"><span>Avg R</span><span>-0.54R</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-icon">⚠️</div>
+            <div class="metric-content">
+                <div class="metric-label">Risk Metrics</div>
+                <div class="metric-items">
+                    <div class="item"><span>Max Drawdown</span><span class="loss">20.60%</span></div>
+                    <div class="item"><span>DD Duration</span><span>17765 bars</span></div>
+                    <div class="item"><span>Largest Win</span><span class="win">$8.00</span></div>
+                    <div class="item"><span>Largest Loss</span><span class="loss">$-12.00</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-icon">📉</div>
+            <div class="metric-content">
+                <div class="metric-label">Streaks</div>
+                <div class="metric-items">
+                    <div class="item"><span>Max Win Streak</span><span class="win">5</span></div>
+                    <div class="item"><span>Max Loss Streak</span><span class="loss">9</span></div>
+                    <div class="item"><span>Total R</span><span>-9.67R</span></div>
+                    <div class="item"><span>Expectancy R</span><span>-0.54R</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-icon">🏆</div>
+            <div class="metric-content">
+                <div class="metric-label">Risk-Adjusted</div>
+                <div class="metric-items">
+                    <div class="item"><span>Sharpe Ratio</span><span>-4.78</span></div>
+                    <div class="item"><span>Sortino Ratio</span><span>0.00</span></div>
+                    <div class="item"><span>Calmar Ratio</span><span>-7.09</span></div>
+                    <div class="item"><span>Recovery Factor</span><span>-0.56</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-icon">💰</div>
+            <div class="metric-content">
+                <div class="metric-label">Costs</div>
+                <div class="metric-items">
+                    <div class="item"><span>Commission</span><span>$90.00</span></div>
+                    <div class="item"><span>Slippage</span><span>$18.00</span></div>
+                    <div class="item"><span>Total Costs</span><span>$108.00</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-icon">⚙️</div>
+            <div class="metric-content">
+                <div class="metric-label">Settings</div>
+                <div class="metric-items">
+                    <div class="item"><span>Initial Capital</span><span>$1,000</span></div>
+                    <div class="item"><span>Leverage</span><span>300:1</span></div>
+                    <div class="item"><span>Risk/Trade</span><span>2.0%</span></div>
+                    <div class="item"><span>Slippage Model</span><span>fixed</span></div>
+                </div>
+            </div>
+        </div>
+        
+        </div>
+        
+        <div class="trade-log">
+            <h2>📋 Trade Log (18 trades)</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Type</th>
+                        <th>Entry Time</th>
+                        <th>Entry Price</th>
+                        <th>Exit Time</th>
+                        <th>Exit Price</th>
+                        <th>Size</th>
+                        <th>SL</th>
+                        <th>TP</th>
+                        <th>PnL</th>
+                        <th>Pips</th>
+                        <th>R-Multiple</th>
+                        <th>MFE</th>
+                        <th>MAE</th>
+                        <th>Duration</th>
+                        <th>Exit</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr class="loss">
+                <td>2</td>
+                <td><span class="badge buy">BUY</span></td>
+                <td>2025-11-06 18:42:00</td>
+                <td>1.15490</td>
+                <td>2025-11-06 18:44:00</td>
+                <td>1.15478</td>
+                <td>1.00</td>
+                <td>1.15478</td>
+                <td>1.15498</td>
+                <td class="pnl loss">$-12.00</td>
+                <td>-1.2</td>
+                <td class="loss">-1.00R</td>
+                <td>0.0</td>
+                <td>1.2</td>
+                <td>0h 2m</td>
+                <td><span class="exit-badge">SL</span></td>
+            </tr>
+<tr class="loss">
+                <td>1</td>
+                <td><span class="badge buy">BUY</span></td>
+                <td>2025-11-06 18:40:00</td>
+                <td>1.15484</td>
+                <td>2025-11-06 18:46:00</td>
+                <td>1.15472</td>
+                <td>1.00</td>
+                <td>1.15472</td>
+                <td>1.15492</td>
+                <td class="pnl loss">$-12.00</td>
+                <td>-1.2</td>
+                <td class="loss">-1.00R</td>
+                <td>0.6</td>
+                <td>1.3</td>
+                <td>0h 6m</td>
+                <td><span class="exit-badge">SL</span></td>
+            </tr>
+<tr class="loss">
+                <td>3</td>
+                <td><span class="badge sell">SELL</span></td>
+                <td>2025-11-06 18:46:00</td>
+                <td>1.15471</td>
+                <td>2025-11-06 18:48:00</td>
+                <td>1.15483</td>
+                <td>1.00</td>
+                <td>1.15483</td>
+                <td>1.15463</td>
+                <td class="pnl loss">$-12.00</td>
+                <td>-1.2</td>
+                <td class="loss">-1.00R</td>
+                <td>0.0</td>
+                <td>1.8</td>
+                <td>0h 2m</td>
+                <td><span class="exit-badge">SL</span></td>
+            </tr>
+<tr class="loss">
+                <td>4</td>
+                <td><span class="badge buy">BUY</span></td>
+                <td>2025-11-06 18:50:00</td>
+                <td>1.15499</td>
+                <td>2025-11-06 18:51:00</td>
+                <td>1.15487</td>
+                <td>1.00</td>
+                <td>1.15487</td>
+                <td>1.15507</td>
+                <td class="pnl loss">$-12.00</td>
+                <td>-1.2</td>
+                <td class="loss">-1.00R</td>
+                <td>0.0</td>
+                <td>1.4</td>
+                <td>0h 1m</td>
+                <td><span class="exit-badge">SL</span></td>
+            </tr>
+<tr class="loss">
+                <td>5</td>
+                <td><span class="badge sell">SELL</span></td>
+                <td>2025-11-06 18:55:00</td>
+                <td>1.15469</td>
+                <td>2025-11-06 18:56:00</td>
+                <td>1.15481</td>
+                <td>1.00</td>
+                <td>1.15481</td>
+                <td>1.15461</td>
+                <td class="pnl loss">$-12.00</td>
+                <td>-1.2</td>
+                <td class="loss">-1.00R</td>
+                <td>0.0</td>
+                <td>1.4</td>
+                <td>0h 1m</td>
+                <td><span class="exit-badge">SL</span></td>
+            </tr>
+<tr class="loss">
+                <td>6</td>
+                <td><span class="badge buy">BUY</span></td>
+                <td>2025-11-07 07:02:00</td>
+                <td>1.15333</td>
+                <td>2025-11-07 07:05:00</td>
+                <td>1.15321</td>
+                <td>1.00</td>
+                <td>1.15321</td>
+                <td>1.15341</td>
+                <td class="pnl loss">$-12.00</td>
+                <td>-1.2</td>
+                <td class="loss">-1.00R</td>
+                <td>0.1</td>
+                <td>1.7</td>
+                <td>0h 3m</td>
+                <td><span class="exit-badge">SL</span></td>
+            </tr>
+<tr class="loss">
+                <td>7</td>
+                <td><span class="badge sell">SELL</span></td>
+                <td>2025-11-07 07:05:00</td>
+                <td>1.15314</td>
+                <td>2025-11-07 07:07:00</td>
+                <td>1.15326</td>
+                <td>1.00</td>
+                <td>1.15326</td>
+                <td>1.15306</td>
+                <td class="pnl loss">$-12.00</td>
+                <td>-1.2</td>
+                <td class="loss">-1.00R</td>
+                <td>0.5</td>
+                <td>1.8</td>
+                <td>0h 2m</td>
+                <td><span class="exit-badge">SL</span></td>
+            </tr>
+<tr class="loss">
+                <td>8</td>
+                <td><span class="badge sell">SELL</span></td>
+                <td>2025-11-07 07:07:00</td>
+                <td>1.15307</td>
+                <td>2025-11-07 07:08:00</td>
+                <td>1.15319</td>
+                <td>1.00</td>
+                <td>1.15319</td>
+                <td>1.15299</td>
+                <td class="pnl loss">$-12.00</td>
+                <td>-1.2</td>
+                <td class="loss">-1.00R</td>
+                <td>0.0</td>
+                <td>1.2</td>
+                <td>0h 1m</td>
+                <td><span class="exit-badge">SL</span></td>
+            </tr>
+<tr class="loss">
+                <td>9</td>
+                <td><span class="badge buy">BUY</span></td>
+                <td>2025-11-07 07:09:00</td>
+                <td>1.15336</td>
+                <td>2025-11-07 07:10:00</td>
+                <td>1.15324</td>
+                <td>1.00</td>
+                <td>1.15324</td>
+                <td>1.15344</td>
+                <td class="pnl loss">$-12.00</td>
+                <td>-1.2</td>
+                <td class="loss">-1.00R</td>
+                <td>0.0</td>
+                <td>1.4</td>
+                <td>0h 1m</td>
+                <td><span class="exit-badge">SL</span></td>
+            </tr>
+<tr class="win">
+                <td>10</td>
+                <td><span class="badge buy">BUY</span></td>
+                <td>2025-11-07 07:17:00</td>
+                <td>1.15334</td>
+                <td>2025-11-07 07:19:00</td>
+                <td>1.15342</td>
+                <td>1.00</td>
+                <td>1.15322</td>
+                <td>1.15342</td>
+                <td class="pnl win">$8.00</td>
+                <td>+0.8</td>
+                <td class="win">+0.67R</td>
+                <td>0.8</td>
+                <td>0.3</td>
+                <td>0h 2m</td>
+                <td><span class="exit-badge">TP</span></td>
+            </tr>
+<tr class="win">
+                <td>11</td>
+                <td><span class="badge buy">BUY</span></td>
+                <td>2025-11-07 07:21:00</td>
+                <td>1.15355</td>
+                <td>2025-11-07 07:23:00</td>
+                <td>1.15363</td>
+                <td>1.00</td>
+                <td>1.15343</td>
+                <td>1.15363</td>
+                <td class="pnl win">$8.00</td>
+                <td>+0.8</td>
+                <td class="win">+0.67R</td>
+                <td>0.9</td>
+                <td>1.7</td>
+                <td>0h 2m</td>
+                <td><span class="exit-badge">TP</span></td>
+            </tr>
+<tr class="win">
+                <td>12</td>
+                <td><span class="badge sell">SELL</span></td>
+                <td>2025-11-07 07:32:00</td>
+                <td>1.15338</td>
+                <td>2025-11-07 07:35:00</td>
+                <td>1.15330</td>
+                <td>1.00</td>
+                <td>1.15350</td>
+                <td>1.15330</td>
+                <td class="pnl win">$8.00</td>
+                <td>+0.8</td>
+                <td class="win">+0.67R</td>
+                <td>0.9</td>
+                <td>0.3</td>
+                <td>0h 3m</td>
+                <td><span class="exit-badge">TP</span></td>
+            </tr>
+<tr class="win">
+                <td>13</td>
+                <td><span class="badge sell">SELL</span></td>
+                <td>2025-11-07 07:34:00</td>
+                <td>1.15336</td>
+                <td>2025-11-07 07:36:00</td>
+                <td>1.15328</td>
+                <td>1.00</td>
+                <td>1.15348</td>
+                <td>1.15328</td>
+                <td class="pnl win">$8.00</td>
+                <td>+0.8</td>
+                <td class="win">+0.67R</td>
+                <td>2.2</td>
+                <td>0.0</td>
+                <td>0h 2m</td>
+                <td><span class="exit-badge">TP</span></td>
+            </tr>
+<tr class="win">
+                <td>14</td>
+                <td><span class="badge sell">SELL</span></td>
+                <td>2025-11-07 07:36:00</td>
+                <td>1.15315</td>
+                <td>2025-11-07 07:38:00</td>
+                <td>1.15307</td>
+                <td>1.00</td>
+                <td>1.15327</td>
+                <td>1.15307</td>
+                <td class="pnl win">$8.00</td>
+                <td>+0.8</td>
+                <td class="win">+0.67R</td>
+                <td>0.8</td>
+                <td>0.2</td>
+                <td>0h 2m</td>
+                <td><span class="exit-badge">TP</span></td>
+            </tr>
+<tr class="loss">
+                <td>15</td>
+                <td><span class="badge sell">SELL</span></td>
+                <td>2025-11-07 07:43:00</td>
+                <td>1.15310</td>
+                <td>2025-11-07 07:45:00</td>
+                <td>1.15322</td>
+                <td>1.00</td>
+                <td>1.15322</td>
+                <td>1.15302</td>
+                <td class="pnl loss">$-12.00</td>
+                <td>-1.2</td>
+                <td class="loss">-1.00R</td>
+                <td>0.0</td>
+                <td>1.3</td>
+                <td>0h 2m</td>
+                <td><span class="exit-badge">SL</span></td>
+            </tr>
+<tr class="loss">
+                <td>16</td>
+                <td><span class="badge buy">BUY</span></td>
+                <td>2025-11-07 07:46:00</td>
+                <td>1.15332</td>
+                <td>2025-11-07 07:49:00</td>
+                <td>1.15320</td>
+                <td>1.00</td>
+                <td>1.15320</td>
+                <td>1.15340</td>
+                <td class="pnl loss">$-12.00</td>
+                <td>-1.2</td>
+                <td class="loss">-1.00R</td>
+                <td>0.0</td>
+                <td>1.4</td>
+                <td>0h 3m</td>
+                <td><span class="exit-badge">SL</span></td>
+            </tr>
+<tr class="loss">
+                <td>17</td>
+                <td><span class="badge buy">BUY</span></td>
+                <td>2025-11-07 07:50:00</td>
+                <td>1.15338</td>
+                <td>2025-11-07 07:52:00</td>
+                <td>1.15326</td>
+                <td>1.00</td>
+                <td>1.15326</td>
+                <td>1.15346</td>
+                <td class="pnl loss">$-12.00</td>
+                <td>-1.2</td>
+                <td class="loss">-1.00R</td>
+                <td>0.0</td>
+                <td>1.7</td>
+                <td>0h 2m</td>
+                <td><span class="exit-badge">SL</span></td>
+            </tr>
+<tr class="loss">
+                <td>18</td>
+                <td><span class="badge buy">BUY</span></td>
+                <td>2025-11-07 07:53:00</td>
+                <td>1.15349</td>
+                <td>2025-11-07 07:55:00</td>
+                <td>1.15337</td>
+                <td>1.00</td>
+                <td>1.15337</td>
+                <td>1.15357</td>
+                <td class="pnl loss">$-12.00</td>
+                <td>-1.2</td>
+                <td class="loss">-1.00R</td>
+                <td>0.0</td>
+                <td>2.0</td>
+                <td>0h 2m</td>
+                <td><span class="exit-badge">SL</span></td>
+            </tr>
+                </tbody>
+            </table>
+        </div>
+        
+        <footer>
+            Generated on 2025-12-07 13:53:47 | Industry-Grade Backtester V2
+        </footer>
+    </div>
+    
+    <script>
+        const layout = {
+            paper_bgcolor: 'rgba(0,0,0,0)',
+            plot_bgcolor: 'rgba(0,0,0,0)',
+            font: { color: '#d1d4dc', family: '-apple-system, BlinkMacSystemFont, sans-serif' },
+            margin: { t: 10, r: 20, b: 40, l: 60 },
+            xaxis: { 
+                gridcolor: '#2a2e39', 
+                zerolinecolor: '#2a2e39',
+                tickfont: { size: 10 }
+            },
+            yaxis: { 
+                gridcolor: '#2a2e39', 
+                zerolinecolor: '#2a2e39',
+                tickfont: { size: 10 }
+            },
+            hoverlabel: { bgcolor: '#1e222d', font: { color: '#d1d4dc' } }
+        };
+        
+        const config = { 
+            responsive: true, 
+            displayModeBar: true,
+            modeBarButtonsToRemove: ['lasso2d', 'select2d'],
+            displaylogo: false
+        };
+        
+        // Equity Curve
+        const equityData = {"times": ["2025-11-06T18:30:00+00:00", "2025-11-06T19:04:00+00:00", "2025-11-06T19:39:00+00:00", "2025-11-06T20:14:00+00:00", "2025-11-06T20:49:00+00:00", "2025-11-07T07:23:00+00:00", "2025-11-07T07:58:00+00:00", "2025-11-07T08:33:00+00:00", "2025-11-07T09:08:00+00:00", "2025-11-07T09:43:00+00:00", "2025-11-07T10:18:00+00:00", "2025-11-07T10:53:00+00:00", "2025-11-07T11:28:00+00:00", "2025-11-07T12:03:00+00:00", "2025-11-07T12:38:00+00:00", "2025-11-07T13:13:00+00:00", "2025-11-07T13:48:00+00:00", "2025-11-07T14:23:00+00:00", "2025-11-07T14:58:00+00:00", "2025-11-07T15:33:00+00:00", "2025-11-07T16:08:00+00:00", "2025-11-07T16:43:00+00:00", "2025-11-07T17:18:00+00:00", "2025-11-07T17:53:00+00:00", "2025-11-07T18:28:00+00:00", "2025-11-07T19:03:00+00:00", "2025-11-07T19:38:00+00:00", "2025-11-07T20:13:00+00:00", "2025-11-07T20:48:00+00:00", "2025-11-10T07:22:00+00:00", "2025-11-10T07:57:00+00:00", "2025-11-10T08:32:00+00:00", "2025-11-10T09:07:00+00:00", "2025-11-10T09:42:00+00:00", "2025-11-10T10:17:00+00:00", "2025-11-10T10:52:00+00:00", "2025-11-10T11:27:00+00:00", "2025-11-10T12:02:00+00:00", "2025-11-10T12:37:00+00:00", "2025-11-10T13:12:00+00:00", "2025-11-10T13:47:00+00:00", "2025-11-10T14:22:00+00:00", "2025-11-10T14:57:00+00:00", "2025-11-10T15:32:00+00:00", "2025-11-10T16:07:00+00:00", "2025-11-10T16:42:00+00:00", "2025-11-10T17:17:00+00:00", "2025-11-10T17:52:00+00:00", "2025-11-10T18:27:00+00:00", "2025-11-10T19:02:00+00:00", "2025-11-10T19:37:00+00:00", "2025-11-10T20:12:00+00:00", "2025-11-10T20:49:00+00:00", "2025-11-11T07:23:00+00:00", "2025-11-11T07:58:00+00:00", "2025-11-11T08:33:00+00:00", "2025-11-11T09:08:00+00:00", "2025-11-11T09:43:00+00:00", "2025-11-11T10:18:00+00:00", "2025-11-11T10:53:00+00:00", "2025-11-11T11:28:00+00:00", "2025-11-11T12:03:00+00:00", "2025-11-11T12:38:00+00:00", "2025-11-11T13:13:00+00:00", "2025-11-11T13:48:00+00:00", "2025-11-11T14:23:00+00:00", "2025-11-11T14:58:00+00:00", "2025-11-11T15:33:00+00:00", "2025-11-11T16:08:00+00:00", "2025-11-11T16:43:00+00:00", "2025-11-11T17:18:00+00:00", "2025-11-11T17:53:00+00:00", "2025-11-11T18:28:00+00:00", "2025-11-11T19:03:00+00:00", "2025-11-11T19:38:00+00:00", "2025-11-11T20:13:00+00:00", "2025-11-11T20:48:00+00:00", "2025-11-12T07:22:00+00:00", "2025-11-12T07:57:00+00:00", "2025-11-12T08:32:00+00:00", "2025-11-12T09:07:00+00:00", "2025-11-12T09:42:00+00:00", "2025-11-12T10:17:00+00:00", "2025-11-12T10:52:00+00:00", "2025-11-12T11:27:00+00:00", "2025-11-12T12:02:00+00:00", "2025-11-12T12:37:00+00:00", "2025-11-12T13:12:00+00:00", "2025-11-12T13:47:00+00:00", "2025-11-12T14:22:00+00:00", "2025-11-12T14:57:00+00:00", "2025-11-12T15:32:00+00:00", "2025-11-12T16:07:00+00:00", "2025-11-12T16:42:00+00:00", "2025-11-12T17:17:00+00:00", "2025-11-12T17:52:00+00:00", "2025-11-12T18:27:00+00:00", "2025-11-12T19:02:00+00:00", "2025-11-12T19:37:00+00:00", "2025-11-12T20:12:00+00:00", "2025-11-12T20:47:00+00:00", "2025-11-13T07:21:00+00:00", "2025-11-13T07:56:00+00:00", "2025-11-13T08:31:00+00:00", "2025-11-13T09:06:00+00:00", "2025-11-13T09:41:00+00:00", "2025-11-13T10:16:00+00:00", "2025-11-13T10:51:00+00:00", "2025-11-13T11:26:00+00:00", "2025-11-13T12:01:00+00:00", "2025-11-13T12:36:00+00:00", "2025-11-13T13:11:00+00:00", "2025-11-13T13:46:00+00:00", "2025-11-13T14:21:00+00:00", "2025-11-13T14:56:00+00:00", "2025-11-13T15:31:00+00:00", "2025-11-13T16:06:00+00:00", "2025-11-13T16:41:00+00:00", "2025-11-13T17:16:00+00:00", "2025-11-13T17:51:00+00:00", "2025-11-13T18:26:00+00:00", "2025-11-13T19:01:00+00:00", "2025-11-13T19:36:00+00:00", "2025-11-13T20:11:00+00:00", "2025-11-13T20:46:00+00:00", "2025-11-14T07:20:00+00:00", "2025-11-14T07:55:00+00:00", "2025-11-14T08:30:00+00:00", "2025-11-14T09:05:00+00:00", "2025-11-14T09:40:00+00:00", "2025-11-14T10:15:00+00:00", "2025-11-14T10:50:00+00:00", "2025-11-14T11:25:00+00:00", "2025-11-14T12:00:00+00:00", "2025-11-14T12:35:00+00:00", "2025-11-14T13:10:00+00:00", "2025-11-14T13:45:00+00:00", "2025-11-14T14:20:00+00:00", "2025-11-14T14:55:00+00:00", "2025-11-14T15:30:00+00:00", "2025-11-14T16:05:00+00:00", "2025-11-14T16:40:00+00:00", "2025-11-14T17:15:00+00:00", "2025-11-14T17:50:00+00:00", "2025-11-14T18:25:00+00:00", "2025-11-14T19:00:00+00:00", "2025-11-14T19:35:00+00:00", "2025-11-14T20:10:00+00:00", "2025-11-14T20:45:00+00:00", "2025-11-17T07:19:00+00:00", "2025-11-17T07:54:00+00:00", "2025-11-17T08:29:00+00:00", "2025-11-17T09:04:00+00:00", "2025-11-17T09:39:00+00:00", "2025-11-17T10:14:00+00:00", "2025-11-17T10:49:00+00:00", "2025-11-17T11:24:00+00:00", "2025-11-17T11:59:00+00:00", "2025-11-17T12:34:00+00:00", "2025-11-17T13:09:00+00:00", "2025-11-17T13:44:00+00:00", "2025-11-17T14:19:00+00:00", "2025-11-17T14:54:00+00:00", "2025-11-17T15:29:00+00:00", "2025-11-17T16:04:00+00:00", "2025-11-17T16:39:00+00:00", "2025-11-17T17:14:00+00:00", "2025-11-17T17:49:00+00:00", "2025-11-17T18:24:00+00:00", "2025-11-17T18:59:00+00:00", "2025-11-17T19:34:00+00:00", "2025-11-17T20:09:00+00:00", "2025-11-17T20:44:00+00:00", "2025-11-18T07:18:00+00:00", "2025-11-18T07:53:00+00:00", "2025-11-18T08:28:00+00:00", "2025-11-18T09:03:00+00:00", "2025-11-18T09:38:00+00:00", "2025-11-18T10:13:00+00:00", "2025-11-18T10:48:00+00:00", "2025-11-18T11:23:00+00:00", "2025-11-18T11:58:00+00:00", "2025-11-18T12:33:00+00:00", "2025-11-18T13:08:00+00:00", "2025-11-18T13:43:00+00:00", "2025-11-18T14:18:00+00:00", "2025-11-18T14:53:00+00:00", "2025-11-18T15:28:00+00:00", "2025-11-18T16:03:00+00:00", "2025-11-18T16:38:00+00:00", "2025-11-18T17:13:00+00:00", "2025-11-18T17:48:00+00:00", "2025-11-18T18:23:00+00:00", "2025-11-18T18:58:00+00:00", "2025-11-18T19:33:00+00:00", "2025-11-18T20:08:00+00:00", "2025-11-18T20:43:00+00:00", "2025-11-19T07:17:00+00:00", "2025-11-19T07:52:00+00:00", "2025-11-19T08:27:00+00:00", "2025-11-19T09:02:00+00:00", "2025-11-19T09:37:00+00:00", "2025-11-19T10:12:00+00:00", "2025-11-19T10:47:00+00:00", "2025-11-19T11:22:00+00:00", "2025-11-19T11:57:00+00:00", "2025-11-19T12:32:00+00:00", "2025-11-19T13:07:00+00:00", "2025-11-19T13:42:00+00:00", "2025-11-19T14:17:00+00:00", "2025-11-19T14:52:00+00:00", "2025-11-19T15:27:00+00:00", "2025-11-19T16:02:00+00:00", "2025-11-19T16:37:00+00:00", "2025-11-19T17:12:00+00:00", "2025-11-19T17:47:00+00:00", "2025-11-19T18:22:00+00:00", "2025-11-19T18:57:00+00:00", "2025-11-19T19:32:00+00:00", "2025-11-19T20:07:00+00:00", "2025-11-19T20:42:00+00:00", "2025-11-20T07:16:00+00:00", "2025-11-20T07:51:00+00:00", "2025-11-20T08:26:00+00:00", "2025-11-20T09:01:00+00:00", "2025-11-20T09:36:00+00:00", "2025-11-20T10:11:00+00:00", "2025-11-20T10:46:00+00:00", "2025-11-20T11:21:00+00:00", "2025-11-20T11:56:00+00:00", "2025-11-20T12:31:00+00:00", "2025-11-20T13:06:00+00:00", "2025-11-20T13:41:00+00:00", "2025-11-20T14:16:00+00:00", "2025-11-20T14:51:00+00:00", "2025-11-20T15:26:00+00:00", "2025-11-20T16:01:00+00:00", "2025-11-20T16:36:00+00:00", "2025-11-20T17:11:00+00:00", "2025-11-20T17:46:00+00:00", "2025-11-20T18:21:00+00:00", "2025-11-20T18:56:00+00:00", "2025-11-20T19:31:00+00:00", "2025-11-20T20:06:00+00:00", "2025-11-20T20:41:00+00:00", "2025-11-21T07:15:00+00:00", "2025-11-21T07:50:00+00:00", "2025-11-21T08:25:00+00:00", "2025-11-21T09:00:00+00:00", "2025-11-21T09:35:00+00:00", "2025-11-21T10:10:00+00:00", "2025-11-21T10:45:00+00:00", "2025-11-21T11:20:00+00:00", "2025-11-21T11:55:00+00:00", "2025-11-21T12:30:00+00:00", "2025-11-21T13:05:00+00:00", "2025-11-21T13:40:00+00:00", "2025-11-21T14:15:00+00:00", "2025-11-21T14:50:00+00:00", "2025-11-21T15:25:00+00:00", "2025-11-21T16:00:00+00:00", "2025-11-21T16:35:00+00:00", "2025-11-21T17:10:00+00:00", "2025-11-21T17:45:00+00:00", "2025-11-21T18:20:00+00:00", "2025-11-21T18:55:00+00:00", "2025-11-21T19:30:00+00:00", "2025-11-21T20:05:00+00:00", "2025-11-21T20:40:00+00:00", "2025-11-24T07:14:00+00:00", "2025-11-24T07:49:00+00:00", "2025-11-24T08:24:00+00:00", "2025-11-24T08:59:00+00:00", "2025-11-24T09:34:00+00:00", "2025-11-24T10:09:00+00:00", "2025-11-24T10:44:00+00:00", "2025-11-24T11:19:00+00:00", "2025-11-24T11:54:00+00:00", "2025-11-24T12:29:00+00:00", "2025-11-24T13:04:00+00:00", "2025-11-24T13:39:00+00:00", "2025-11-24T14:14:00+00:00", "2025-11-24T14:49:00+00:00", "2025-11-24T15:24:00+00:00", "2025-11-24T15:59:00+00:00", "2025-11-24T16:34:00+00:00", "2025-11-24T17:09:00+00:00", "2025-11-24T17:44:00+00:00", "2025-11-24T18:19:00+00:00", "2025-11-24T18:54:00+00:00", "2025-11-24T19:29:00+00:00", "2025-11-24T20:04:00+00:00", "2025-11-24T20:39:00+00:00", "2025-11-25T07:13:00+00:00", "2025-11-25T07:48:00+00:00", "2025-11-25T08:23:00+00:00", "2025-11-25T08:58:00+00:00", "2025-11-25T09:33:00+00:00", "2025-11-25T10:08:00+00:00", "2025-11-25T10:43:00+00:00", "2025-11-25T11:18:00+00:00", "2025-11-25T11:53:00+00:00", "2025-11-25T12:28:00+00:00", "2025-11-25T13:03:00+00:00", "2025-11-25T13:38:00+00:00", "2025-11-25T14:13:00+00:00", "2025-11-25T14:48:00+00:00", "2025-11-25T15:23:00+00:00", "2025-11-25T15:58:00+00:00", "2025-11-25T16:33:00+00:00", "2025-11-25T17:08:00+00:00", "2025-11-25T17:43:00+00:00", "2025-11-25T18:18:00+00:00", "2025-11-25T18:53:00+00:00", "2025-11-25T19:28:00+00:00", "2025-11-25T20:03:00+00:00", "2025-11-25T20:38:00+00:00", "2025-11-26T07:12:00+00:00", "2025-11-26T07:47:00+00:00", "2025-11-26T08:22:00+00:00", "2025-11-26T08:57:00+00:00", "2025-11-26T09:32:00+00:00", "2025-11-26T10:07:00+00:00", "2025-11-26T10:42:00+00:00", "2025-11-26T11:17:00+00:00", "2025-11-26T11:52:00+00:00", "2025-11-26T12:27:00+00:00", "2025-11-26T13:02:00+00:00", "2025-11-26T13:37:00+00:00", "2025-11-26T14:12:00+00:00", "2025-11-26T14:47:00+00:00", "2025-11-26T15:22:00+00:00", "2025-11-26T15:57:00+00:00", "2025-11-26T16:32:00+00:00", "2025-11-26T17:07:00+00:00", "2025-11-26T17:42:00+00:00", "2025-11-26T18:17:00+00:00", "2025-11-26T18:52:00+00:00", "2025-11-26T19:27:00+00:00", "2025-11-26T20:02:00+00:00", "2025-11-26T20:37:00+00:00", "2025-11-27T07:11:00+00:00", "2025-11-27T07:46:00+00:00", "2025-11-27T08:21:00+00:00", "2025-11-27T08:56:00+00:00", "2025-11-27T09:31:00+00:00", "2025-11-27T10:06:00+00:00", "2025-11-27T10:41:00+00:00", "2025-11-27T11:16:00+00:00", "2025-11-27T11:51:00+00:00", "2025-11-27T12:26:00+00:00", "2025-11-27T13:01:00+00:00", "2025-11-27T13:36:00+00:00", "2025-11-27T14:11:00+00:00", "2025-11-27T14:46:00+00:00", "2025-11-27T15:21:00+00:00", "2025-11-27T15:56:00+00:00", "2025-11-27T16:31:00+00:00", "2025-11-27T17:07:00+00:00", "2025-11-27T17:42:00+00:00", "2025-11-27T18:18:00+00:00", "2025-11-27T18:59:00+00:00", "2025-11-27T19:42:00+00:00", "2025-11-27T20:20:00+00:00", "2025-11-28T07:00:00+00:00", "2025-11-28T07:35:00+00:00", "2025-11-28T08:10:00+00:00", "2025-11-28T08:45:00+00:00", "2025-11-28T09:20:00+00:00", "2025-11-28T09:55:00+00:00", "2025-11-28T10:30:00+00:00", "2025-11-28T11:05:00+00:00", "2025-11-28T11:40:00+00:00", "2025-11-28T12:15:00+00:00", "2025-11-28T12:50:00+00:00", "2025-11-28T13:25:00+00:00", "2025-11-28T14:00:00+00:00", "2025-11-28T14:35:00+00:00", "2025-11-28T15:10:00+00:00", "2025-11-28T15:45:00+00:00", "2025-11-28T16:20:00+00:00", "2025-11-28T16:55:00+00:00", "2025-11-28T17:30:00+00:00", "2025-11-28T18:05:00+00:00", "2025-11-28T18:40:00+00:00", "2025-11-28T19:15:00+00:00", "2025-11-28T19:52:00+00:00", "2025-11-28T20:30:00+00:00", "2025-12-01T07:07:00+00:00", "2025-12-01T07:42:00+00:00", "2025-12-01T08:17:00+00:00", "2025-12-01T08:52:00+00:00", "2025-12-01T09:28:00+00:00", "2025-12-01T10:03:00+00:00", "2025-12-01T10:38:00+00:00", "2025-12-01T11:13:00+00:00", "2025-12-01T11:48:00+00:00", "2025-12-01T12:23:00+00:00", "2025-12-01T12:58:00+00:00", "2025-12-01T13:33:00+00:00", "2025-12-01T14:08:00+00:00", "2025-12-01T14:43:00+00:00", "2025-12-01T15:18:00+00:00", "2025-12-01T15:53:00+00:00", "2025-12-01T16:28:00+00:00", "2025-12-01T17:03:00+00:00", "2025-12-01T17:38:00+00:00", "2025-12-01T18:13:00+00:00", "2025-12-01T18:48:00+00:00", "2025-12-01T19:23:00+00:00", "2025-12-01T19:58:00+00:00", "2025-12-01T20:33:00+00:00", "2025-12-02T07:07:00+00:00", "2025-12-02T07:42:00+00:00", "2025-12-02T08:17:00+00:00", "2025-12-02T08:52:00+00:00", "2025-12-02T09:27:00+00:00", "2025-12-02T10:02:00+00:00", "2025-12-02T10:37:00+00:00", "2025-12-02T11:12:00+00:00", "2025-12-02T11:47:00+00:00", "2025-12-02T12:22:00+00:00", "2025-12-02T12:57:00+00:00", "2025-12-02T13:32:00+00:00", "2025-12-02T14:07:00+00:00", "2025-12-02T14:42:00+00:00", "2025-12-02T15:17:00+00:00", "2025-12-02T15:52:00+00:00", "2025-12-02T16:27:00+00:00", "2025-12-02T17:02:00+00:00", "2025-12-02T17:37:00+00:00", "2025-12-02T18:12:00+00:00", "2025-12-02T18:47:00+00:00", "2025-12-02T19:22:00+00:00", "2025-12-02T19:57:00+00:00", "2025-12-02T20:32:00+00:00", "2025-12-03T07:06:00+00:00", "2025-12-03T07:41:00+00:00", "2025-12-03T08:16:00+00:00", "2025-12-03T08:51:00+00:00", "2025-12-03T09:26:00+00:00", "2025-12-03T10:01:00+00:00", "2025-12-03T10:36:00+00:00", "2025-12-03T11:11:00+00:00", "2025-12-03T11:46:00+00:00", "2025-12-03T12:21:00+00:00", "2025-12-03T12:56:00+00:00", "2025-12-03T13:31:00+00:00", "2025-12-03T14:06:00+00:00", "2025-12-03T14:41:00+00:00", "2025-12-03T15:16:00+00:00", "2025-12-03T15:51:00+00:00", "2025-12-03T16:26:00+00:00", "2025-12-03T17:01:00+00:00", "2025-12-03T17:36:00+00:00", "2025-12-03T18:11:00+00:00", "2025-12-03T18:46:00+00:00", "2025-12-03T19:21:00+00:00", "2025-12-03T19:56:00+00:00", "2025-12-03T20:31:00+00:00", "2025-12-04T07:06:00+00:00", "2025-12-04T07:41:00+00:00", "2025-12-04T08:16:00+00:00", "2025-12-04T08:51:00+00:00", "2025-12-04T09:26:00+00:00", "2025-12-04T10:01:00+00:00", "2025-12-04T10:36:00+00:00", "2025-12-04T11:11:00+00:00", "2025-12-04T11:46:00+00:00", "2025-12-04T12:21:00+00:00", "2025-12-04T12:56:00+00:00", "2025-12-04T13:31:00+00:00", "2025-12-04T14:06:00+00:00", "2025-12-04T14:41:00+00:00", "2025-12-04T15:16:00+00:00", "2025-12-04T15:51:00+00:00", "2025-12-04T16:26:00+00:00", "2025-12-04T17:01:00+00:00", "2025-12-04T17:36:00+00:00", "2025-12-04T18:11:00+00:00", "2025-12-04T18:46:00+00:00", "2025-12-04T19:21:00+00:00", "2025-12-04T19:56:00+00:00", "2025-12-04T20:31:00+00:00", "2025-12-05T07:05:00+00:00", "2025-12-05T07:40:00+00:00", "2025-12-05T08:15:00+00:00", "2025-12-05T08:50:00+00:00", "2025-12-05T09:25:00+00:00", "2025-12-05T10:00:00+00:00", "2025-12-05T10:35:00+00:00", "2025-12-05T11:10:00+00:00", "2025-12-05T11:45:00+00:00", "2025-12-05T12:20:00+00:00", "2025-12-05T12:55:00+00:00", "2025-12-05T13:30:00+00:00", "2025-12-05T14:05:00+00:00", "2025-12-05T14:40:00+00:00", "2025-12-05T15:15:00+00:00", "2025-12-05T15:50:00+00:00", "2025-12-05T16:25:00+00:00", "2025-12-05T17:00:00+00:00", "2025-12-05T17:35:00+00:00", "2025-12-05T18:10:00+00:00", "2025-12-05T18:45:00+00:00", "2025-12-05T19:20:00+00:00", "2025-12-05T19:55:00+00:00", "2025-12-05T20:30:00+00:00"], "values": [1000, 915.0, 915.0, 915.0, 915.0, 853.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0, 794.0]};
+        Plotly.newPlot('equityChart', [{
+            x: equityData.times,
+            y: equityData.values,
+            type: 'scatter',
+            mode: 'lines',
+            fill: 'tozeroy',
+            fillcolor: 'rgba(41, 98, 255, 0.1)',
+            line: { color: '#2962ff', width: 2 },
+            hovertemplate: '%{x}<br>Equity: $%{y:,.2f}<extra></extra>'
+        }], {...layout, height: 300}, config);
+        
+        // Drawdown
+        const ddData = {"times": ["2025-11-06T18:30:00+00:00", "2025-11-06T19:04:00+00:00", "2025-11-06T19:39:00+00:00", "2025-11-06T20:14:00+00:00", "2025-11-06T20:49:00+00:00", "2025-11-07T07:23:00+00:00", "2025-11-07T07:58:00+00:00", "2025-11-07T08:33:00+00:00", "2025-11-07T09:08:00+00:00", "2025-11-07T09:43:00+00:00", "2025-11-07T10:18:00+00:00", "2025-11-07T10:53:00+00:00", "2025-11-07T11:28:00+00:00", "2025-11-07T12:03:00+00:00", "2025-11-07T12:38:00+00:00", "2025-11-07T13:13:00+00:00", "2025-11-07T13:48:00+00:00", "2025-11-07T14:23:00+00:00", "2025-11-07T14:58:00+00:00", "2025-11-07T15:33:00+00:00", "2025-11-07T16:08:00+00:00", "2025-11-07T16:43:00+00:00", "2025-11-07T17:18:00+00:00", "2025-11-07T17:53:00+00:00", "2025-11-07T18:28:00+00:00", "2025-11-07T19:03:00+00:00", "2025-11-07T19:38:00+00:00", "2025-11-07T20:13:00+00:00", "2025-11-07T20:48:00+00:00", "2025-11-10T07:22:00+00:00", "2025-11-10T07:57:00+00:00", "2025-11-10T08:32:00+00:00", "2025-11-10T09:07:00+00:00", "2025-11-10T09:42:00+00:00", "2025-11-10T10:17:00+00:00", "2025-11-10T10:52:00+00:00", "2025-11-10T11:27:00+00:00", "2025-11-10T12:02:00+00:00", "2025-11-10T12:37:00+00:00", "2025-11-10T13:12:00+00:00", "2025-11-10T13:47:00+00:00", "2025-11-10T14:22:00+00:00", "2025-11-10T14:57:00+00:00", "2025-11-10T15:32:00+00:00", "2025-11-10T16:07:00+00:00", "2025-11-10T16:42:00+00:00", "2025-11-10T17:17:00+00:00", "2025-11-10T17:52:00+00:00", "2025-11-10T18:27:00+00:00", "2025-11-10T19:02:00+00:00", "2025-11-10T19:37:00+00:00", "2025-11-10T20:12:00+00:00", "2025-11-10T20:49:00+00:00", "2025-11-11T07:23:00+00:00", "2025-11-11T07:58:00+00:00", "2025-11-11T08:33:00+00:00", "2025-11-11T09:08:00+00:00", "2025-11-11T09:43:00+00:00", "2025-11-11T10:18:00+00:00", "2025-11-11T10:53:00+00:00", "2025-11-11T11:28:00+00:00", "2025-11-11T12:03:00+00:00", "2025-11-11T12:38:00+00:00", "2025-11-11T13:13:00+00:00", "2025-11-11T13:48:00+00:00", "2025-11-11T14:23:00+00:00", "2025-11-11T14:58:00+00:00", "2025-11-11T15:33:00+00:00", "2025-11-11T16:08:00+00:00", "2025-11-11T16:43:00+00:00", "2025-11-11T17:18:00+00:00", "2025-11-11T17:53:00+00:00", "2025-11-11T18:28:00+00:00", "2025-11-11T19:03:00+00:00", "2025-11-11T19:38:00+00:00", "2025-11-11T20:13:00+00:00", "2025-11-11T20:48:00+00:00", "2025-11-12T07:22:00+00:00", "2025-11-12T07:57:00+00:00", "2025-11-12T08:32:00+00:00", "2025-11-12T09:07:00+00:00", "2025-11-12T09:42:00+00:00", "2025-11-12T10:17:00+00:00", "2025-11-12T10:52:00+00:00", "2025-11-12T11:27:00+00:00", "2025-11-12T12:02:00+00:00", "2025-11-12T12:37:00+00:00", "2025-11-12T13:12:00+00:00", "2025-11-12T13:47:00+00:00", "2025-11-12T14:22:00+00:00", "2025-11-12T14:57:00+00:00", "2025-11-12T15:32:00+00:00", "2025-11-12T16:07:00+00:00", "2025-11-12T16:42:00+00:00", "2025-11-12T17:17:00+00:00", "2025-11-12T17:52:00+00:00", "2025-11-12T18:27:00+00:00", "2025-11-12T19:02:00+00:00", "2025-11-12T19:37:00+00:00", "2025-11-12T20:12:00+00:00", "2025-11-12T20:47:00+00:00", "2025-11-13T07:21:00+00:00", "2025-11-13T07:56:00+00:00", "2025-11-13T08:31:00+00:00", "2025-11-13T09:06:00+00:00", "2025-11-13T09:41:00+00:00", "2025-11-13T10:16:00+00:00", "2025-11-13T10:51:00+00:00", "2025-11-13T11:26:00+00:00", "2025-11-13T12:01:00+00:00", "2025-11-13T12:36:00+00:00", "2025-11-13T13:11:00+00:00", "2025-11-13T13:46:00+00:00", "2025-11-13T14:21:00+00:00", "2025-11-13T14:56:00+00:00", "2025-11-13T15:31:00+00:00", "2025-11-13T16:06:00+00:00", "2025-11-13T16:41:00+00:00", "2025-11-13T17:16:00+00:00", "2025-11-13T17:51:00+00:00", "2025-11-13T18:26:00+00:00", "2025-11-13T19:01:00+00:00", "2025-11-13T19:36:00+00:00", "2025-11-13T20:11:00+00:00", "2025-11-13T20:46:00+00:00", "2025-11-14T07:20:00+00:00", "2025-11-14T07:55:00+00:00", "2025-11-14T08:30:00+00:00", "2025-11-14T09:05:00+00:00", "2025-11-14T09:40:00+00:00", "2025-11-14T10:15:00+00:00", "2025-11-14T10:50:00+00:00", "2025-11-14T11:25:00+00:00", "2025-11-14T12:00:00+00:00", "2025-11-14T12:35:00+00:00", "2025-11-14T13:10:00+00:00", "2025-11-14T13:45:00+00:00", "2025-11-14T14:20:00+00:00", "2025-11-14T14:55:00+00:00", "2025-11-14T15:30:00+00:00", "2025-11-14T16:05:00+00:00", "2025-11-14T16:40:00+00:00", "2025-11-14T17:15:00+00:00", "2025-11-14T17:50:00+00:00", "2025-11-14T18:25:00+00:00", "2025-11-14T19:00:00+00:00", "2025-11-14T19:35:00+00:00", "2025-11-14T20:10:00+00:00", "2025-11-14T20:45:00+00:00", "2025-11-17T07:19:00+00:00", "2025-11-17T07:54:00+00:00", "2025-11-17T08:29:00+00:00", "2025-11-17T09:04:00+00:00", "2025-11-17T09:39:00+00:00", "2025-11-17T10:14:00+00:00", "2025-11-17T10:49:00+00:00", "2025-11-17T11:24:00+00:00", "2025-11-17T11:59:00+00:00", "2025-11-17T12:34:00+00:00", "2025-11-17T13:09:00+00:00", "2025-11-17T13:44:00+00:00", "2025-11-17T14:19:00+00:00", "2025-11-17T14:54:00+00:00", "2025-11-17T15:29:00+00:00", "2025-11-17T16:04:00+00:00", "2025-11-17T16:39:00+00:00", "2025-11-17T17:14:00+00:00", "2025-11-17T17:49:00+00:00", "2025-11-17T18:24:00+00:00", "2025-11-17T18:59:00+00:00", "2025-11-17T19:34:00+00:00", "2025-11-17T20:09:00+00:00", "2025-11-17T20:44:00+00:00", "2025-11-18T07:18:00+00:00", "2025-11-18T07:53:00+00:00", "2025-11-18T08:28:00+00:00", "2025-11-18T09:03:00+00:00", "2025-11-18T09:38:00+00:00", "2025-11-18T10:13:00+00:00", "2025-11-18T10:48:00+00:00", "2025-11-18T11:23:00+00:00", "2025-11-18T11:58:00+00:00", "2025-11-18T12:33:00+00:00", "2025-11-18T13:08:00+00:00", "2025-11-18T13:43:00+00:00", "2025-11-18T14:18:00+00:00", "2025-11-18T14:53:00+00:00", "2025-11-18T15:28:00+00:00", "2025-11-18T16:03:00+00:00", "2025-11-18T16:38:00+00:00", "2025-11-18T17:13:00+00:00", "2025-11-18T17:48:00+00:00", "2025-11-18T18:23:00+00:00", "2025-11-18T18:58:00+00:00", "2025-11-18T19:33:00+00:00", "2025-11-18T20:08:00+00:00", "2025-11-18T20:43:00+00:00", "2025-11-19T07:17:00+00:00", "2025-11-19T07:52:00+00:00", "2025-11-19T08:27:00+00:00", "2025-11-19T09:02:00+00:00", "2025-11-19T09:37:00+00:00", "2025-11-19T10:12:00+00:00", "2025-11-19T10:47:00+00:00", "2025-11-19T11:22:00+00:00", "2025-11-19T11:57:00+00:00", "2025-11-19T12:32:00+00:00", "2025-11-19T13:07:00+00:00", "2025-11-19T13:42:00+00:00", "2025-11-19T14:17:00+00:00", "2025-11-19T14:52:00+00:00", "2025-11-19T15:27:00+00:00", "2025-11-19T16:02:00+00:00", "2025-11-19T16:37:00+00:00", "2025-11-19T17:12:00+00:00", "2025-11-19T17:47:00+00:00", "2025-11-19T18:22:00+00:00", "2025-11-19T18:57:00+00:00", "2025-11-19T19:32:00+00:00", "2025-11-19T20:07:00+00:00", "2025-11-19T20:42:00+00:00", "2025-11-20T07:16:00+00:00", "2025-11-20T07:51:00+00:00", "2025-11-20T08:26:00+00:00", "2025-11-20T09:01:00+00:00", "2025-11-20T09:36:00+00:00", "2025-11-20T10:11:00+00:00", "2025-11-20T10:46:00+00:00", "2025-11-20T11:21:00+00:00", "2025-11-20T11:56:00+00:00", "2025-11-20T12:31:00+00:00", "2025-11-20T13:06:00+00:00", "2025-11-20T13:41:00+00:00", "2025-11-20T14:16:00+00:00", "2025-11-20T14:51:00+00:00", "2025-11-20T15:26:00+00:00", "2025-11-20T16:01:00+00:00", "2025-11-20T16:36:00+00:00", "2025-11-20T17:11:00+00:00", "2025-11-20T17:46:00+00:00", "2025-11-20T18:21:00+00:00", "2025-11-20T18:56:00+00:00", "2025-11-20T19:31:00+00:00", "2025-11-20T20:06:00+00:00", "2025-11-20T20:41:00+00:00", "2025-11-21T07:15:00+00:00", "2025-11-21T07:50:00+00:00", "2025-11-21T08:25:00+00:00", "2025-11-21T09:00:00+00:00", "2025-11-21T09:35:00+00:00", "2025-11-21T10:10:00+00:00", "2025-11-21T10:45:00+00:00", "2025-11-21T11:20:00+00:00", "2025-11-21T11:55:00+00:00", "2025-11-21T12:30:00+00:00", "2025-11-21T13:05:00+00:00", "2025-11-21T13:40:00+00:00", "2025-11-21T14:15:00+00:00", "2025-11-21T14:50:00+00:00", "2025-11-21T15:25:00+00:00", "2025-11-21T16:00:00+00:00", "2025-11-21T16:35:00+00:00", "2025-11-21T17:10:00+00:00", "2025-11-21T17:45:00+00:00", "2025-11-21T18:20:00+00:00", "2025-11-21T18:55:00+00:00", "2025-11-21T19:30:00+00:00", "2025-11-21T20:05:00+00:00", "2025-11-21T20:40:00+00:00", "2025-11-24T07:14:00+00:00", "2025-11-24T07:49:00+00:00", "2025-11-24T08:24:00+00:00", "2025-11-24T08:59:00+00:00", "2025-11-24T09:34:00+00:00", "2025-11-24T10:09:00+00:00", "2025-11-24T10:44:00+00:00", "2025-11-24T11:19:00+00:00", "2025-11-24T11:54:00+00:00", "2025-11-24T12:29:00+00:00", "2025-11-24T13:04:00+00:00", "2025-11-24T13:39:00+00:00", "2025-11-24T14:14:00+00:00", "2025-11-24T14:49:00+00:00", "2025-11-24T15:24:00+00:00", "2025-11-24T15:59:00+00:00", "2025-11-24T16:34:00+00:00", "2025-11-24T17:09:00+00:00", "2025-11-24T17:44:00+00:00", "2025-11-24T18:19:00+00:00", "2025-11-24T18:54:00+00:00", "2025-11-24T19:29:00+00:00", "2025-11-24T20:04:00+00:00", "2025-11-24T20:39:00+00:00", "2025-11-25T07:13:00+00:00", "2025-11-25T07:48:00+00:00", "2025-11-25T08:23:00+00:00", "2025-11-25T08:58:00+00:00", "2025-11-25T09:33:00+00:00", "2025-11-25T10:08:00+00:00", "2025-11-25T10:43:00+00:00", "2025-11-25T11:18:00+00:00", "2025-11-25T11:53:00+00:00", "2025-11-25T12:28:00+00:00", "2025-11-25T13:03:00+00:00", "2025-11-25T13:38:00+00:00", "2025-11-25T14:13:00+00:00", "2025-11-25T14:48:00+00:00", "2025-11-25T15:23:00+00:00", "2025-11-25T15:58:00+00:00", "2025-11-25T16:33:00+00:00", "2025-11-25T17:08:00+00:00", "2025-11-25T17:43:00+00:00", "2025-11-25T18:18:00+00:00", "2025-11-25T18:53:00+00:00", "2025-11-25T19:28:00+00:00", "2025-11-25T20:03:00+00:00", "2025-11-25T20:38:00+00:00", "2025-11-26T07:12:00+00:00", "2025-11-26T07:47:00+00:00", "2025-11-26T08:22:00+00:00", "2025-11-26T08:57:00+00:00", "2025-11-26T09:32:00+00:00", "2025-11-26T10:07:00+00:00", "2025-11-26T10:42:00+00:00", "2025-11-26T11:17:00+00:00", "2025-11-26T11:52:00+00:00", "2025-11-26T12:27:00+00:00", "2025-11-26T13:02:00+00:00", "2025-11-26T13:37:00+00:00", "2025-11-26T14:12:00+00:00", "2025-11-26T14:47:00+00:00", "2025-11-26T15:22:00+00:00", "2025-11-26T15:57:00+00:00", "2025-11-26T16:32:00+00:00", "2025-11-26T17:07:00+00:00", "2025-11-26T17:42:00+00:00", "2025-11-26T18:17:00+00:00", "2025-11-26T18:52:00+00:00", "2025-11-26T19:27:00+00:00", "2025-11-26T20:02:00+00:00", "2025-11-26T20:37:00+00:00", "2025-11-27T07:11:00+00:00", "2025-11-27T07:46:00+00:00", "2025-11-27T08:21:00+00:00", "2025-11-27T08:56:00+00:00", "2025-11-27T09:31:00+00:00", "2025-11-27T10:06:00+00:00", "2025-11-27T10:41:00+00:00", "2025-11-27T11:16:00+00:00", "2025-11-27T11:51:00+00:00", "2025-11-27T12:26:00+00:00", "2025-11-27T13:01:00+00:00", "2025-11-27T13:36:00+00:00", "2025-11-27T14:11:00+00:00", "2025-11-27T14:46:00+00:00", "2025-11-27T15:21:00+00:00", "2025-11-27T15:56:00+00:00", "2025-11-27T16:31:00+00:00", "2025-11-27T17:07:00+00:00", "2025-11-27T17:42:00+00:00", "2025-11-27T18:18:00+00:00", "2025-11-27T18:59:00+00:00", "2025-11-27T19:42:00+00:00", "2025-11-27T20:20:00+00:00", "2025-11-28T07:00:00+00:00", "2025-11-28T07:35:00+00:00", "2025-11-28T08:10:00+00:00", "2025-11-28T08:45:00+00:00", "2025-11-28T09:20:00+00:00", "2025-11-28T09:55:00+00:00", "2025-11-28T10:30:00+00:00", "2025-11-28T11:05:00+00:00", "2025-11-28T11:40:00+00:00", "2025-11-28T12:15:00+00:00", "2025-11-28T12:50:00+00:00", "2025-11-28T13:25:00+00:00", "2025-11-28T14:00:00+00:00", "2025-11-28T14:35:00+00:00", "2025-11-28T15:10:00+00:00", "2025-11-28T15:45:00+00:00", "2025-11-28T16:20:00+00:00", "2025-11-28T16:55:00+00:00", "2025-11-28T17:30:00+00:00", "2025-11-28T18:05:00+00:00", "2025-11-28T18:40:00+00:00", "2025-11-28T19:15:00+00:00", "2025-11-28T19:52:00+00:00", "2025-11-28T20:30:00+00:00", "2025-12-01T07:07:00+00:00", "2025-12-01T07:42:00+00:00", "2025-12-01T08:17:00+00:00", "2025-12-01T08:52:00+00:00", "2025-12-01T09:28:00+00:00", "2025-12-01T10:03:00+00:00", "2025-12-01T10:38:00+00:00", "2025-12-01T11:13:00+00:00", "2025-12-01T11:48:00+00:00", "2025-12-01T12:23:00+00:00", "2025-12-01T12:58:00+00:00", "2025-12-01T13:33:00+00:00", "2025-12-01T14:08:00+00:00", "2025-12-01T14:43:00+00:00", "2025-12-01T15:18:00+00:00", "2025-12-01T15:53:00+00:00", "2025-12-01T16:28:00+00:00", "2025-12-01T17:03:00+00:00", "2025-12-01T17:38:00+00:00", "2025-12-01T18:13:00+00:00", "2025-12-01T18:48:00+00:00", "2025-12-01T19:23:00+00:00", "2025-12-01T19:58:00+00:00", "2025-12-01T20:33:00+00:00", "2025-12-02T07:07:00+00:00", "2025-12-02T07:42:00+00:00", "2025-12-02T08:17:00+00:00", "2025-12-02T08:52:00+00:00", "2025-12-02T09:27:00+00:00", "2025-12-02T10:02:00+00:00", "2025-12-02T10:37:00+00:00", "2025-12-02T11:12:00+00:00", "2025-12-02T11:47:00+00:00", "2025-12-02T12:22:00+00:00", "2025-12-02T12:57:00+00:00", "2025-12-02T13:32:00+00:00", "2025-12-02T14:07:00+00:00", "2025-12-02T14:42:00+00:00", "2025-12-02T15:17:00+00:00", "2025-12-02T15:52:00+00:00", "2025-12-02T16:27:00+00:00", "2025-12-02T17:02:00+00:00", "2025-12-02T17:37:00+00:00", "2025-12-02T18:12:00+00:00", "2025-12-02T18:47:00+00:00", "2025-12-02T19:22:00+00:00", "2025-12-02T19:57:00+00:00", "2025-12-02T20:32:00+00:00", "2025-12-03T07:06:00+00:00", "2025-12-03T07:41:00+00:00", "2025-12-03T08:16:00+00:00", "2025-12-03T08:51:00+00:00", "2025-12-03T09:26:00+00:00", "2025-12-03T10:01:00+00:00", "2025-12-03T10:36:00+00:00", "2025-12-03T11:11:00+00:00", "2025-12-03T11:46:00+00:00", "2025-12-03T12:21:00+00:00", "2025-12-03T12:56:00+00:00", "2025-12-03T13:31:00+00:00", "2025-12-03T14:06:00+00:00", "2025-12-03T14:41:00+00:00", "2025-12-03T15:16:00+00:00", "2025-12-03T15:51:00+00:00", "2025-12-03T16:26:00+00:00", "2025-12-03T17:01:00+00:00", "2025-12-03T17:36:00+00:00", "2025-12-03T18:11:00+00:00", "2025-12-03T18:46:00+00:00", "2025-12-03T19:21:00+00:00", "2025-12-03T19:56:00+00:00", "2025-12-03T20:31:00+00:00", "2025-12-04T07:06:00+00:00", "2025-12-04T07:41:00+00:00", "2025-12-04T08:16:00+00:00", "2025-12-04T08:51:00+00:00", "2025-12-04T09:26:00+00:00", "2025-12-04T10:01:00+00:00", "2025-12-04T10:36:00+00:00", "2025-12-04T11:11:00+00:00", "2025-12-04T11:46:00+00:00", "2025-12-04T12:21:00+00:00", "2025-12-04T12:56:00+00:00", "2025-12-04T13:31:00+00:00", "2025-12-04T14:06:00+00:00", "2025-12-04T14:41:00+00:00", "2025-12-04T15:16:00+00:00", "2025-12-04T15:51:00+00:00", "2025-12-04T16:26:00+00:00", "2025-12-04T17:01:00+00:00", "2025-12-04T17:36:00+00:00", "2025-12-04T18:11:00+00:00", "2025-12-04T18:46:00+00:00", "2025-12-04T19:21:00+00:00", "2025-12-04T19:56:00+00:00", "2025-12-04T20:31:00+00:00", "2025-12-05T07:05:00+00:00", "2025-12-05T07:40:00+00:00", "2025-12-05T08:15:00+00:00", "2025-12-05T08:50:00+00:00", "2025-12-05T09:25:00+00:00", "2025-12-05T10:00:00+00:00", "2025-12-05T10:35:00+00:00", "2025-12-05T11:10:00+00:00", "2025-12-05T11:45:00+00:00", "2025-12-05T12:20:00+00:00", "2025-12-05T12:55:00+00:00", "2025-12-05T13:30:00+00:00", "2025-12-05T14:05:00+00:00", "2025-12-05T14:40:00+00:00", "2025-12-05T15:15:00+00:00", "2025-12-05T15:50:00+00:00", "2025-12-05T16:25:00+00:00", "2025-12-05T17:00:00+00:00", "2025-12-05T17:35:00+00:00", "2025-12-05T18:10:00+00:00", "2025-12-05T18:45:00+00:00", "2025-12-05T19:20:00+00:00", "2025-12-05T19:55:00+00:00", "2025-12-05T20:30:00+00:00"], "values": [0.0, 8.5, 8.5, 8.5, 8.5, 14.7, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6, 20.6]};
+        Plotly.newPlot('drawdownChart', [{
+            x: ddData.times,
+            y: ddData.values,
+            type: 'scatter',
+            mode: 'lines',
+            fill: 'tozeroy',
+            fillcolor: 'rgba(239, 83, 80, 0.2)',
+            line: { color: '#ef5350', width: 2 },
+            hovertemplate: '%{x}<br>Drawdown: %{y:.2f}%<extra></extra>'
+        }], {...layout, height: 250, yaxis: {...layout.yaxis, autorange: 'reversed'}}, config);
+        
+        // Cumulative PnL
+        const cumData = {"indices": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18], "pnls": [-12.0, -24.0, -36.0, -48.0, -60.0, -72.0, -84.0, -96.0, -108.0, -100.0, -92.0, -84.0, -76.0, -68.0, -80.0, -92.0, -104.0, -116.0], "colors": ["#ef4444", "#ef4444", "#ef4444", "#ef4444", "#ef4444", "#ef4444", "#ef4444", "#ef4444", "#ef4444", "#10b981", "#10b981", "#10b981", "#10b981", "#10b981", "#ef4444", "#ef4444", "#ef4444", "#ef4444"]};
+        Plotly.newPlot('cumPnlChart', [{
+            x: cumData.indices,
+            y: cumData.pnls,
+            type: 'scatter',
+            mode: 'lines+markers',
+            marker: { color: cumData.colors, size: 6 },
+            line: { color: '#8b5cf6', width: 2 },
+            hovertemplate: 'Trade #%{x}<br>Cumulative: $%{y:,.2f}<extra></extra>'
+        }], {...layout, height: 250, xaxis: {...layout.xaxis, title: 'Trade #'}}, config);
+        
+        // Monthly
+        const monthlyData = {"months": ["2025-11"], "pnl": [-116.0], "colors": ["#ef4444"]};
+        Plotly.newPlot('monthlyChart', [{
+            x: monthlyData.months,
+            y: monthlyData.pnl,
+            type: 'bar',
+            marker: { color: monthlyData.colors },
+            hovertemplate: '%{x}<br>PnL: $%{y:,.2f}<extra></extra>'
+        }], {...layout, height: 250}, config);
+        
+        // Distribution
+        const distData = {"bins": ["$-11", "$-10", "$-9", "$-8", "$-7", "$-6", "$-5", "$-4", "$-3", "$-2", "$-1", "$0", "$1", "$2", "$3", "$4", "$5", "$6", "$7"], "counts": [13, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5]};
+        Plotly.newPlot('distributionChart', [{
+            x: distData.bins,
+            y: distData.counts,
+            type: 'bar',
+            marker: { color: '#8b5cf6' },
+            hovertemplate: '%{x}<br>Count: %{y}<extra></extra>'
+        }], {...layout, height: 250}, config);
+        
+        // Scatter
+        const scatterData = {"wins": {"pnl": [8.0, 8.0, 8.0, 8.0, 8.0], "r": [0.67, 0.67, 0.67, 0.67, 0.67], "text": ["Trade #10<br>PnL: $8.00<br>R: 0.67", "Trade #11<br>PnL: $8.00<br>R: 0.67", "Trade #12<br>PnL: $8.00<br>R: 0.67", "Trade #13<br>PnL: $8.00<br>R: 0.67", "Trade #14<br>PnL: $8.00<br>R: 0.67"]}, "losses": {"pnl": [-12.0, -12.0, -12.0, -12.0, -12.0, -12.0, -12.0, -12.0, -12.0, -12.0, -12.0, -12.0, -12.0], "r": [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0], "text": ["Trade #1<br>PnL: $-12.00<br>R: -1.00", "Trade #2<br>PnL: $-12.00<br>R: -1.00", "Trade #3<br>PnL: $-12.00<br>R: -1.00", "Trade #4<br>PnL: $-12.00<br>R: -1.00", "Trade #5<br>PnL: $-12.00<br>R: -1.00", "Trade #6<br>PnL: $-12.00<br>R: -1.00", "Trade #7<br>PnL: $-12.00<br>R: -1.00", "Trade #8<br>PnL: $-12.00<br>R: -1.00", "Trade #9<br>PnL: $-12.00<br>R: -1.00", "Trade #15<br>PnL: $-12.00<br>R: -1.00", "Trade #16<br>PnL: $-12.00<br>R: -1.00", "Trade #17<br>PnL: $-12.00<br>R: -1.00", "Trade #18<br>PnL: $-12.00<br>R: -1.00"]}};
+        Plotly.newPlot('scatterChart', [
+            {
+                x: scatterData.wins.r,
+                y: scatterData.wins.pnl,
+                type: 'scatter',
+                mode: 'markers',
+                name: 'Wins',
+                marker: { color: '#26a69a', size: 10, opacity: 0.7 },
+                text: scatterData.wins.text,
+                hovertemplate: '%{text}<extra></extra>'
+            },
+            {
+                x: scatterData.losses.r,
+                y: scatterData.losses.pnl,
+                type: 'scatter',
+                mode: 'markers',
+                name: 'Losses',
+                marker: { color: '#ef5350', size: 10, opacity: 0.7 },
+                text: scatterData.losses.text,
+                hovertemplate: '%{text}<extra></extra>'
+            }
+        ], {
+            ...layout, 
+            height: 300,
+            xaxis: {...layout.xaxis, title: 'R-Multiple'},
+            yaxis: {...layout.yaxis, title: 'PnL ($)'},
+            showlegend: true,
+            legend: { x: 0, y: 1, bgcolor: 'rgba(0,0,0,0)' }
+        }, config);
+    </script>
+</body>
+</html>
